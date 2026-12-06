@@ -7,7 +7,7 @@ CloudFormation stack: `instory`. Mẫu hạ tầng: `deploy/aws.yml`.
 
 | Thành phần | Tài nguyên | Thiết lập |
 |---|---|---|
-| Website HTTPS | https://d3bxzivb46uej3.cloudfront.net | Tạo CloudFront distribution |
+| Website HTTPS | `https://instory.dev` khi có chứng chỉ ACM | CloudFront distribution `d3bxzivb46uej3.cloudfront.net` |
 | Media HTTPS | S3 regional HTTPS | API dùng bucket trong `RuntimeMediaBucketName` |
 | EC2 có sẵn | `i-0b3a2deb9e5aab2b9`, `t3a.micro`, Ubuntu, 20 GB gp3, Docker + Nginx + SSM | Tái sử dụng EC2 và ổ đĩa |
 | Origin CloudFront | Public DNS của EC2 | Tham số `OriginDomainName` |
@@ -21,8 +21,8 @@ CloudFormation stack: `instory`. Mẫu hạ tầng: `deploy/aws.yml`.
 
 CloudFront chuyển website/API/SignalR cùng origin đến Nginx. Nginx phục vụ SPA,
 proxy `/api/`, `/hubs/` (WebSocket), `/health` đến API tại `127.0.0.1:8080`.
-Production đang trả URL S3 HTTPS trực tiếp cho media. Distribution media cũ
-trỏ đến bucket đã bị gỡ. Quyền đọc gói release thuộc artifact bucket riêng.
+Production trả URL S3 HTTPS trực tiếp cho media. Distribution media cũ đã tắt
+vì bucket origin đã bị gỡ. Quyền đọc gói release thuộc artifact bucket riêng.
 Security group chỉ cho CloudFront vào cổng 80. RDS cho phép EC2 vào cổng 5432 và
 CIDR được chỉ định trong `LocalDatabaseCidr` nếu đã cấu hình truy cập từ máy cá nhân.
 Quản trị máy bằng SSM, không mở SSH hoặc cổng API ra Internet.
@@ -30,8 +30,6 @@ Quản trị máy bằng SSM, không mở SSH hoặc cổng API ra Internet.
 IPv4 tự động của EC2 có thể đổi sau khi stop/start. Khi đó cập nhật
 `OriginDomainName` bằng public DNS mới của EC2 trong CloudFormation.
 
-`instory.codes` không phân giải DNS khi thiết lập. URL CloudFront hoạt động độc lập
-với domain này; gắn domain riêng cần DNS + ACM và cập nhật Google OAuth origins.
 Database cũ không còn instance/snapshot, nên đây là database mới. S3 cũ được giữ lại.
 Stack cũng tạo database subnet group và hai security group cho EC2/RDS; VPC/subnet
 có sẵn được tái sử dụng.
@@ -79,12 +77,19 @@ tiêu chuẩn qua get.tech và một số đuôi như `.dev` qua Name.com. Kiể
 và giá gia hạn tại [GitHub Education](https://education.github.com/pack?tag=Domains)
 và nhà đăng ký. Nếu còn quyền quản lý `instory.codes`, có thể dùng lại domain này.
 
-Để dùng DNS có sẵn của nhà đăng ký, chọn một subdomain như `www.instory.codes`.
-Yêu cầu chứng chỉ ACM tại `us-east-1`, xác thực bằng DNS và gắn chứng chỉ cùng
-subdomain vào website CloudFront. Tạo CNAME từ `www` đến hostname CloudFront của
-website. Route 53 không cần thiết cho cấu hình này. Sau khi HTTPS hoạt động, cập
-nhật `SITE_URL`, `Cors__AllowedOrigins` và Authorized JavaScript origins trong
-Google OAuth. Xem [hướng dẫn CloudFront](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cnames-and-https-procedures.html).
+1. Đăng ký `instory.dev` qua Name.com. Trong DNS, thêm CNAME xác thực do ACM
+   cung cấp và ANAME ở tên miền gốc trỏ đến `d3bxzivb46uej3.cloudfront.net`.
+   Giữ CNAME xác thực để ACM tự gia hạn chứng chỉ.
+2. Khi chứng chỉ `us-east-1` chuyển sang `ISSUED`, bật EC2 và RDS hiện có.
+   Tạo change set cho stack `instory` với `SiteCertificateArn` và public DNS
+   hiện tại của EC2 trong `OriginDomainName`. Kiểm tra change set trước khi chạy.
+3. Thêm `https://instory.dev` vào `Cors__AllowedOrigins` và Authorized JavaScript
+   origins trong Google OAuth. Đặt `SITE_URL=https://instory.dev` và
+   `DEPLOY_ENABLED=true`, rồi chạy CI/CD trên `main`. Kiểm tra `/health` và
+   `/release.txt` qua tên miền mới.
+
+Xem [hướng dẫn DNS Name.com](https://www.name.com/support/articles/115010493967-adding-an-aname-alias-record)
+và [hướng dẫn CloudFront](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cnames-and-https-procedures.html).
 
 ## Secrets và Google
 

@@ -9,6 +9,10 @@ Parameters:
     Type: String
     Default: ''
     Description: Optional public DNS name of the EC2 origin.
+  SiteCertificateArn:
+    Type: String
+    Default: ''
+    Description: Issued ACM certificate in us-east-1 for instory.dev.
   InstanceId:
     Type: AWS::EC2::Instance::Id
   VpcId:
@@ -46,6 +50,7 @@ Conditions:
   HasLocalDatabaseAccess: !Not [!Equals [!Ref LocalDatabaseCidr, '']]
   HasOriginDomainName: !Not [!Equals [!Ref OriginDomainName, '']]
   HasRuntimeMediaBucket: !Not [!Equals [!Ref RuntimeMediaBucketName, '']]
+  UseInstoryDev: !Not [!Equals [!Ref SiteCertificateArn, '']]
 Resources:
   WebSecurityGroup:
     Type: AWS::EC2::SecurityGroup
@@ -136,6 +141,7 @@ Resources:
         HttpVersion: http2and3
         IPV6Enabled: true
         PriceClass: PriceClass_200
+        Aliases: !If [UseInstoryDev, [instory.dev], !Ref AWS::NoValue]
         Origins:
           - Id: ec2
             DomainName: !If
@@ -156,7 +162,12 @@ Resources:
           Compress: true
           CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
           OriginRequestPolicyId: 33f36d7e-f396-46d9-90e0-52428a34d9dc
-        ViewerCertificate: {CloudFrontDefaultCertificate: true}
+        ViewerCertificate: !If
+          - UseInstoryDev
+          - AcmCertificateArn: !Ref SiteCertificateArn
+            SslSupportMethod: sni-only
+            MinimumProtocolVersion: TLSv1.2_2021
+          - {CloudFrontDefaultCertificate: true}
   MediaOriginAccess:
     Type: AWS::CloudFront::OriginAccessControl
     Properties:
@@ -170,7 +181,7 @@ Resources:
     Properties:
       DistributionConfig:
         Comment: Instory media
-        Enabled: true
+        Enabled: false
         HttpVersion: http2and3
         IPV6Enabled: true
         PriceClass: PriceClass_200
@@ -284,6 +295,6 @@ Outputs:
   WebSecurityGroupId: {Value: !GetAtt WebSecurityGroup.GroupId}
   ArtifactBucket: {Value: !Ref Artifacts}
   DeploymentRoleArn: {Value: !GetAtt DeploymentRole.Arn}
-  SiteUrl: {Value: !Sub 'https://${Web.DomainName}'}
+  SiteUrl: {Value: !If [UseInstoryDev, 'https://instory.dev', !Sub 'https://${Web.DomainName}']}
   MediaUrl: {Value: !Sub 'https://${Media.DomainName}'}
   WebDistributionId: {Value: !Ref Web}
