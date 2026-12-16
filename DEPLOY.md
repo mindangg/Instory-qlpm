@@ -7,7 +7,7 @@ CloudFormation stack: `instory`. Mẫu hạ tầng: `deploy/aws.yml`.
 
 | Thành phần | Tài nguyên | Thiết lập |
 |---|---|---|
-| Website HTTPS | `https://instory.dev` khi có chứng chỉ ACM | CloudFront distribution `d3bxzivb46uej3.cloudfront.net` |
+| Website HTTPS | `https://instory.live` khi có chứng chỉ ACM | CloudFront distribution `d3bxzivb46uej3.cloudfront.net` |
 | Media HTTPS | S3 regional HTTPS | API dùng bucket trong `RuntimeMediaBucketName` |
 | EC2 có sẵn | `i-0b3a2deb9e5aab2b9`, `t3a.micro`, Ubuntu, 20 GB gp3, Docker + Nginx + SSM | Tái sử dụng EC2 và ổ đĩa |
 | Origin CloudFront | Public DNS của EC2 | Tham số `OriginDomainName` |
@@ -77,14 +77,15 @@ tiêu chuẩn qua get.tech và một số đuôi như `.dev` qua Name.com. Kiể
 và giá gia hạn tại [GitHub Education](https://education.github.com/pack?tag=Domains)
 và nhà đăng ký. Nếu còn quyền quản lý `instory.codes`, có thể dùng lại domain này.
 
-1. Đăng ký `instory.dev` qua Name.com. Trong DNS, thêm CNAME xác thực do ACM
+1. Đăng ký `instory.live`. Trong DNS, thêm CNAME xác thực do ACM
    cung cấp và ANAME ở tên miền gốc trỏ đến `d3bxzivb46uej3.cloudfront.net`.
    Giữ CNAME xác thực để ACM tự gia hạn chứng chỉ.
 2. Khi chứng chỉ `us-east-1` chuyển sang `ISSUED`, bật EC2 và RDS hiện có.
-   Tạo change set cho stack `instory` với `SiteCertificateArn` và public DNS
-   hiện tại của EC2 trong `OriginDomainName`. Kiểm tra change set trước khi chạy.
-3. Thêm `https://instory.dev` vào `Cors__AllowedOrigins` và Authorized JavaScript
-   origins trong Google OAuth. Đặt `SITE_URL=https://instory.dev` và
+   Tạo change set cho stack `instory` với `SiteDomainName=instory.live`,
+   `SiteCertificateArn` và public DNS hiện tại của EC2 trong `OriginDomainName`.
+   Kiểm tra change set trước khi chạy.
+3. Thêm `https://instory.live` vào `Cors__AllowedOrigins` và Authorized JavaScript
+   origins trong Google OAuth. Đặt `SITE_URL=https://instory.live` và
    `DEPLOY_ENABLED=true`, rồi chạy CI/CD trên `main`. Kiểm tra `/health` và
    `/release.txt` qua tên miền mới.
 
